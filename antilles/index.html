@@ -38,6 +38,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<audio id="bgm" src="musique.mp3" loop preload="auto" playsinline></audio>
 <div id="hint"></div>
 <div id="after"><div id="afterTxt"></div><button id="again">↻ Revoir</button></div>
 <div id="start">
@@ -53,6 +54,7 @@
 /* ================== RÉGLAGES ================== */
 let NAME = '';   // déchiffré depuis le lien personnel
 const BPM = 104;
+const SYNTH_MUSIC = false;   // la musique de fond est maintenant musique.mp3
 const TOUCH = matchMedia('(pointer:coarse)').matches;
 const FONT = 'Impact,"Avenir Next Condensed","Arial Black",sans-serif';
 
@@ -266,9 +268,9 @@ function sched(){
   if(!AC) return; const spb=60/BPM/2;
   while(nextT<AC.currentTime+.12){
     const s=stepN%32, m=MEL[s];
-    if(m!=null) steel(nextT,semi(m),.2);
-    const q=s%8; if(q===0||q===3||q===6) drum(nextT,q===0?1:.7);
-    nz(nextT,7000,.04,(s%2?.05:.1),'highpass');
+    if(SYNTH_MUSIC&&m!=null) steel(nextT,semi(m),.2);
+    const q=s%8; if(SYNTH_MUSIC&&(q===0||q===3||q===6)) drum(nextT,q===0?1:.7);
+    if(SYNTH_MUSIC) nz(nextT,7000,.04,(s%2?.05:.1),'highpass');
     nextT+=spb; stepN++;
   }
 }
@@ -351,8 +353,17 @@ addEventListener('pointerup',release); addEventListener('pointercancel',release)
 addEventListener('keydown',e=>{ if((e.key===' '||e.key==='ArrowUp')&&state==='idle'){ e.preventDefault(); c.x=rest.x; c.y=rest.y; throwCoconut(0); } });
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
+function startMusic(){
+  const a=document.getElementById('bgm'), target=.5; if(!a) return;
+  try{
+    if(AC && location.protocol!=='file:'){   // via Web Audio : le volume reste réglable sur iPhone
+      const src=AC.createMediaElementSource(a), g=AC.createGain(); g.gain.value=0; src.connect(g); g.connect(master); g.gain.setTargetAtTime(target,AC.currentTime,.8);
+    } else { a.volume=0; let v=0; const iv=setInterval(()=>{ v=Math.min(target,v+.02); a.volume=v; if(v>=target) clearInterval(iv); },80); }
+  }catch(e){}
+  a.play().catch(()=>{});
+}
 document.getElementById('go').addEventListener('click',()=>{
-  initAudio(); const st=document.getElementById('start'); st.style.opacity=0; setTimeout(()=>st.remove(),800); reset();
+  initAudio(); startMusic(); const st=document.getElementById('start'); st.style.opacity=0; setTimeout(()=>st.remove(),800); reset();
 });
 document.getElementById('replay').addEventListener('click',()=>{ if(state!=='intro') reset(); });
 document.getElementById('again').addEventListener('click',()=>{ reset(); });
